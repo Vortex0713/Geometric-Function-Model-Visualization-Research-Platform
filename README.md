@@ -6,6 +6,7 @@ Geometric Function Model Visualization Research Platform
 
 > 当前版本为纯前端单文件应用，界面与说明均为中文。项目作者：李维珊。
 
+体验链接：https://html.sma.zone/lws
 ## 目录
 
 - [项目定位](#项目定位)
