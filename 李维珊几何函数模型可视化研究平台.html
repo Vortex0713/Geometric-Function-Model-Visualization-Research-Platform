@@ -1,0 +1,2712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>几何函数模型可视化研究平台（初高中版 · 变换 + 函数 + 模型库）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+      background: #f5f5f7;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr 320px;
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "header header header"
+        "tools canvas side";
+      height: 100vh;
+    }
+    header {
+      grid-area: header;
+      padding: 8px 16px;
+      background: #121212;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header .title { font-size: 16px; font-weight: 600; }
+    header .subtitle { font-size: 12px; opacity: .75; }
+    .toolbar {
+      grid-area: tools;
+      padding: 10px;
+      background: #1f1f23;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-right: 1px solid #333;
+      overflow-y: auto;
+    }
+    .toolbar-group-title {
+      font-size: 13px;
+      opacity: .8;
+      margin: 10px 0 4px;
+    }
+    .tool-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tool-btn {
+      flex: 0 0 calc(50% - 3px);
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #2b2b30;
+      color: #f1f1f1;
+      cursor: pointer;
+      text-align: center;
+      transition: all .15s ease;
+      user-select: none;
+    }
+    .tool-btn:hover {
+      background: #38383f;
+      border-color: #666;
+    }
+    .tool-btn.active {
+      background: #007aff;
+      border-color: #66aaff;
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(0,122,255,.4);
+    }
+    #board-container {
+      grid-area: canvas;
+      position: relative;
+      background: #151515;
+    }
+    #board { width: 100%; height: 100%; display: block; cursor: crosshair; }
+    .side-panel {
+      grid-area: side;
+      padding: 10px;
+      background: #111114;
+      color: #ddd;
+      border-left: 1px solid #333;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .panel-section {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #222;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .panel-body { font-size: 12px; line-height: 1.5; opacity: .9; }
+    .status-line {
+      font-family: monospace;
+      font-size: 11px;
+      background: #18181b;
+      padding: 4px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+    .toggle-row, .input-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .toggle-row input[type="checkbox"] { transform: scale(.9); }
+    .input-row label { min-width: 40px; }
+    .input-row input, .input-row select {
+      flex: 1;
+      padding: 2px 4px;
+      font-size: 11px;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: #1c1c20;
+      color: #eee;
+    }
+    .small-btn {
+      padding: 3px 6px;
+      font-size: 11px;
+      border-radius: 4px;
+      border: 1px solid #555;
+      background: #26262c;
+      color: #eee;
+      cursor: pointer;
+    }
+    .small-btn:hover { background: #33333a; }
+    .badge {
+      display: inline-block;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 10px;
+      background: #27272f;
+      border: 1px solid #444;
+      margin-left: 4px;
+      opacity: .9;
+    }
+    .footer-note {
+      margin-top: auto;
+      opacity: .6;
+      font-size: 11px;
+    }
+    .point-selected circle, .point-selected {
+      stroke: #ffeb3b;
+    }
+    @media (max-width: 1024px) {
+      .app {
+        grid-template-columns: 220px 1fr;
+        grid-template-rows: auto auto 1fr auto;
+        grid-template-areas:
+          "header header"
+          "tools tools"
+          "canvas canvas"
+          "side side";
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="title">几何函数模型可视化研究平台</div>
+      <div class="subtitle">平面几何 · 解析几何 · 立体几何 · 变换 · 函数图像</div>
+    </div>
+    <div style="font-size:12px;opacity:.8;">
+      提示：选择工具 + 右侧模型库，一键生成经典模型，长按shift键可多选点。
+    </div>
+  </header>
+
+  <!-- 左侧工具栏 -->
+  <aside class="toolbar">
+    <div class="toolbar-group-title">基础工具</div>
+    <div class="tool-buttons">
+      <button class="tool-btn active" data-tool="select">选择/拖动</button>
+      <button class="tool-btn" data-tool="point">点</button>
+      <button class="tool-btn" data-tool="segment">线段</button>
+      <button class="tool-btn" data-tool="line">直线</button>
+      <button class="tool-btn" data-tool="circle">圆</button>
+      <button class="tool-btn" data-tool="polygon">多边形</button>
+    </div>
+
+    <div class="toolbar-group-title">高阶构造</div>
+    <div class="tool-buttons">
+      <button class="tool-btn" data-tool="parallel">平行线</button>
+      <button class="tool-btn" data-tool="perpendicular">垂线</button>
+    </div>
+
+    <!-- 新增：特殊线段 -->
+    <div class="toolbar-group-title">特殊线段</div>
+    <div class="tool-buttons">
+      <button class="tool-btn" data-tool="angleBisector">角平分线</button>
+      <button class="tool-btn" data-tool="midline">中位线</button>
+      <button class="tool-btn" data-tool="median">中线</button>
+      <button class="tool-btn" data-tool="altitude">高线</button>
+      <button class="tool-btn" data-tool="perpBisector">垂直平分线</button>
+      <button class="tool-btn" data-tool="circleTangent">圆的切线</button>
+      <button class="tool-btn" data-tool="chord">弦</button>
+      <button class="tool-btn" data-tool="trapMidline">梯形中位线</button>
+      <button class="tool-btn" data-tool="similarCorrSeg">相似对应线段</button>
+      <button class="tool-btn" data-tool="conicAxis">圆锥曲线对称轴</button>
+      <button class="tool-btn" data-tool="conicFocusChord">焦点弦</button>
+    </div>
+
+    <div class="toolbar-group-title">测量工具</div>
+    <div class="tool-buttons">
+      <button class="tool-btn" data-tool="distance">长度</button>
+      <button class="tool-btn" data-tool="angle">角度</button>
+    </div>
+
+    <div class="toolbar-group-title">视图</div>
+    <div class="tool-buttons">
+      <button class="tool-btn" id="undoBtn">撤销 (Ctrl+Z)</button>
+      <button class="tool-btn" id="resetViewBtn">重置视图</button>
+      <button class="tool-btn" id="clearAllBtn">清空画板</button>
+    </div>
+  </aside>
+
+  <!-- 画布 -->
+  <div id="board-container">
+    <canvas id="board"></canvas>
+  </div>
+
+  <!-- 右侧控制面板 -->
+  <aside class="side-panel">
+    <!-- 状态 -->
+    <div class="panel-section">
+      <div class="panel-title">当前工具</div>
+      <div class="panel-body" id="currentToolLabel">选择/拖动</div>
+      <div class="status-line" id="statusLine">
+        提示：单击画点，双击结束多边形。Shift+单击点 = 选/取消选，支持批量变换。
+      </div>
+    </div>
+
+    <!-- 视图设置 -->
+    <div class="panel-section">
+      <div class="panel-title">视图设置</div>
+      <div class="panel-body">
+        <div class="toggle-row">
+          <input type="checkbox" id="toggleGrid" checked />
+          <label for="toggleGrid">显示网格</label>
+        </div>
+        <div class="toggle-row">
+          <input type="checkbox" id="toggleAxis" checked />
+          <label for="toggleAxis">显示坐标轴</label>
+        </div>
+        <div class="toggle-row">
+          <input type="checkbox" id="toggleLabels" checked />
+          <label for="toggleLabels">自动标记点名</label>
+        </div>
+        <div style="margin-top:6px;">
+          鼠标滚轮：缩放；<br/>
+          Ctrl + 拖动画布：平移视图。
+        </div>
+        <!-- 新增：一键生成快捷按钮 -->
+        <div class="input-row" style="margin-top:4px; gap:4px; flex-wrap:wrap;">
+          <button class="small-btn" id="quickSin">一键 y = sin x</button>
+          <button class="small-btn" id="quickRightTri">一键直角三角形</button>
+          <button class="small-btn" id="quickConcentric">一键同心圆</button>
+          <button class="small-btn" id="quickParabola">一键抛物线 y = x²</button>
+          <button class="small-btn" id="quickHexagon">一键正六边形</button>
+          <button class="small-btn" id="quickSpiral">一键阿基米德螺旋线</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 坐标 / 代数输入 -->
+    <div class="panel-section">
+      <div class="panel-title">坐标 / 代数输入 <span class="badge">点 & 线段</span></div>
+      <div class="panel-body">
+        <div class="input-row">
+          <label>点名</label>
+          <input id="coordPointName" placeholder="如 A（可空）" />
+        </div>
+        <div class="input-row">
+          <label>x</label>
+          <input id="coordPointX" placeholder="如 1.5" />
+        </div>
+        <div class="input-row">
+          <label>y</label>
+          <input id="coordPointY" placeholder="如 2" />
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="addPointFromCoord">添加点</button>
+        </div>
+
+        <div style="margin-top:6px;font-size:11px;opacity:.8;">可选：一次性输入两点坐标快速生成线段</div>
+        <div class="input-row">
+          <label>A(x,y)</label>
+          <input id="segAx" placeholder="Ax" />
+          <input id="segAy" placeholder="Ay" />
+        </div>
+        <div class="input-row">
+          <label>B(x,y)</label>
+          <input id="segBx" placeholder="Bx" />
+          <input id="segBy" placeholder="By" />
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="addSegmentFromCoords">添加线段 AB</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变换 -->
+    <div class="panel-section">
+      <div class="panel-title">变换 <span class="badge">对选中点</span></div>
+      <div class="panel-body">
+        <div style="font-size:11px;opacity:.85;">
+          在“选择/拖动”工具下：<b>Shift+点</b> 可多选点。变换作用于所有选中点。
+        </div>
+        <div style="margin-top:4px;font-weight:600;">平移</div>
+        <div class="input-row">
+          <label>Δx</label>
+          <input id="translateDx" placeholder="如 2" />
+          <label>Δy</label>
+          <input id="translateDy" placeholder="-1" />
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="applyTranslate">执行平移</button>
+        </div>
+
+        <div style="margin-top:6px;font-weight:600;">旋转</div>
+        <div class="input-row">
+          <label>cx</label>
+          <input id="rotateCx" placeholder="默认 0" />
+          <label>cy</label>
+          <input id="rotateCy" placeholder="默认 0" />
+        </div>
+        <div class="input-row">
+          <label>角度</label>
+          <input id="rotateAngle" placeholder="如 60" />
+        </div>
+        <div class="input-row">
+          <label>方向</label>
+          <select id="rotateDir">
+            <option value="ccw">逆时针</option>
+            <option value="cw">顺时针</option>
+          </select>
+        </div>
+        <div class="input-row">
+          <label>速度</label>
+          <input id="rotateSpeed" placeholder="度/秒，0=瞬时" />
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="applyRotate">执行旋转</button>
+        </div>
+
+        <div style="margin-top:6px;font-weight:600;">对称</div>
+        <div class="input-row">
+          <label>轴</label>
+          <select id="mirrorAxis">
+            <option value="x">x 轴</option>
+            <option value="y">y 轴</option>
+            <option value="origin">原点</option>
+          </select>
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="applyMirror">执行对称</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 函数图像 -->
+    <div class="panel-section">
+      <div class="panel-title">函数图像 <span class="badge">y = f(x)</span></div>
+      <div class="panel-body">
+        <div class="input-row">
+          <label>f(x)</label>
+          <input id="funcExpr" placeholder="如 x*x-2 或 Math.sin(x)" />
+        </div>
+        <div class="input-row">
+          <label>x 从</label>
+          <input id="funcXMin" placeholder="-5" />
+          <label>到</label>
+          <input id="funcXMax" placeholder="5" />
+        </div>
+        <div class="input-row">
+          <label>步长</label>
+          <input id="funcStep" placeholder="0.1" />
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="plotFunction">绘制函数</button>
+        </div>
+        <div style="margin-top:4px;font-size:11px;opacity:.8;">
+          支持 <code>x</code>、<code>Math.sin</code>、<code>Math.cos</code> 等 JS 表达式。
+        </div>
+      </div>
+    </div>
+
+    <!-- 模型库 -->
+    <div class="panel-section">
+      <div class="panel-title">模型库 <span class="badge">平面 + 空间</span></div>
+      <div class="panel-body">
+        <div style="font-size:11px;opacity:.85;margin-bottom:4px;">
+          选择分类和模型，一键在画板生成标准图形。
+        </div>
+        <div class="input-row">
+          <label>分类</label>
+          <select id="modelCategory">
+            <option value="common">常用模型</option>
+            <option value="equilateral">等三角形模型</option>
+            <option value="similar">相似三角形模型</option>
+            <option value="circlePower">圆幂 & 圆几何</option>
+            <option value="extreme">最值问题模型</option>
+            <option value="analytic">解析几何模型</option>
+            <option value="solid">立体几何模型</option>
+          </select>
+        </div>
+        <div class="input-row">
+          <label>模型</label>
+          <select id="modelName">
+            <!-- 常用模型 -->
+            <option value="cm_doublePerp">双垂直模型（直角 + 高）</option>
+            <option value="cm_threeEqualAngles">一线三等角模型</option>
+            <option value="cm_tangentLength">切线长模型</option>
+            <option value="cm_generalDrink">将军饮马模型</option>
+            <option value="cm_A_circle">阿氏圆模型</option>
+            <option value="cm_fermat">费马点模型</option>
+
+            <!-- 等三角形 -->
+            <option value="equilateral_hand">等边三角形（手拉手）</option>
+            <option value="equilateral_angleBisect">角平分线模型</option>
+            <option value="equilateral_midpoint4">中点四大模型</option>
+
+            <!-- 相似三角形 -->
+            <option value="similar_A">相似三角形</option>
+            <option value="similar_8">8 字型相似（三平行线）</option>
+            <option value="similar_midline">中位线模型</option>
+            <option value="similar_doublePerp">双垂直模型（相似）</option>
+            <option value="similar_threeEqualAngles">一线三等角（等分角）</option>
+            <option value="similar_projection">射影/摄影双垂直模型</option>
+
+            <!-- 圆幂等 -->
+            <option value="cp_tangentChordAngle">弦切角模型</option>
+            <option value="cp_tangentLength">切线长模型（圆外一点）</option>
+            <option value="cp_ptolemy">托勒密定理模型</option>
+
+            <!-- 最值 -->
+            <option value="ext_generalDrink">将军饮马模型（最短路径）</option>
+            <option value="ext_huBugui">胡不归模型</option>
+            <option value="ext_A_circle">阿氏圆模型（比例轨迹）</option>
+            <option value="ext_fermat">费马点模型（距离和最小）</option>
+            <option value="ext_guaDou">瓜豆原理模型</option>
+
+            <!-- 解析几何 -->
+            <option value="an_pointDifference">点差法模型</option>
+            <option value="an_butterfly">蝴蝶模型</option>
+            <option value="an_apollonius">阿波罗尼斯圆模型</option>
+            <option value="an_focusTriangle">焦点三角形模型</option>
+
+            <!-- 立体 -->
+            <option value="so_cuboid">长方体模型</option>
+            <option value="so_tetrahedron">正四面体模型</option>
+            <option value="so_corner">墙角模型</option>
+            <option value="so_tangentBall">切接球模型</option>
+            <option value="so_threePerpSpace">三垂线定理模型</option>
+          </select>
+        </div>
+        <div class="input-row" style="justify-content:flex-end;">
+          <button class="small-btn" id="buildModel">构造模型</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 对象统计 -->
+    <div class="panel-section">
+      <div class="panel-title">对象统计</div>
+      <div class="panel-body" id="statsPanel">
+        点：0，线/线段：0，圆：0，多边形：0，函数图像：0，测量：0
+      </div>
+    </div>
+
+    <div class="footer-note">
+      已覆盖：基本作图 + 变换 + 函数图像 + 等/相似三角形 + 圆幂定理 + 解析几何模型 + 立体几何模型 + 常见特殊线段。
+    </div>
+    <p style="text-align: center; color: #aaa; font-size: 10px; padding: 4px 0; background: #111114;">© 2025 李维珊 </p>
+  </aside>
+</div>
+
+<script>
+  
+  <!-- ✅ 插入：模型构造函数 -->     
+function buildThreeEqualAnglesKModel() {
+  const A = createPoint({x:-5, y:0}, false, 'A');
+  const B = createPoint({x:5, y:0}, false, 'B');
+  addSegment(A, B);
+
+  const alpha = 60;
+  const len = 4;
+  const rad = alpha * Math.PI / 180;
+  const P = createPoint({x: A.x + len * Math.cos(rad), y: A.y + len * Math.sin(rad)}, false, 'P');
+  addSegment(A, P);
+
+  const AP = {x: A.x - P.x, y: A.y - P.y};
+  const rot = rotateVector(AP.x, AP.y, -alpha);
+  const C = createPoint({x: P.x + rot.x, y: P.y + rot.y}, false, 'C');
+  addSegment(P, C);
+  addSegment(A, C);
+
+  const PC = {x: C.x - P.x, y: C.y - P.y};
+  const revPC = {x: -PC.x, y: -PC.y};
+  const rotated = rotateVector(revPC.x, revPC.y, -alpha);
+  const D = createPoint({x: B.x + rotated.x, y: B.y + rotated.y}, false, 'D');
+
+  addSegment(B, D);
+  addSegment(P, D);
+
+  addMeasureAngle(C, A, P);
+  addMeasureAngle(A, P, C);
+  addMeasureAngle(P, B, D);
+
+  setStatus('已构造一线三等角模型（K 字型）：△APC ∽ △BPD。');
+}
+
+function buildThreePerpendicularModel() {
+  const A = createPoint({x:-5, y:0}, false, 'A');
+  const B = createPoint({x:5, y:0}, false, 'B');
+  addSegment(A, B);
+
+  const P = createPoint({x:0, y:0}, false, 'P');
+
+  const C = createPoint({x:A.x, y:A.y+4}, false, 'C');
+  const Q = createPoint({x:P.x, y:P.y+4}, false, 'Q');
+  const D = createPoint({x:B.x, y:B.y+4}, false, 'D');
+
+  addSegment(A, C);
+  addSegment(P, Q);
+  addSegment(B, D);
+  addSegment(C, D);
+
+  addMeasureAngle(C, A, P);
+  addMeasureAngle(Q, P, B);
+  addMeasureAngle(D, B, P);
+
+  setStatus('已构造一线三垂直模型（∠CAP = ∠APC = ∠PBD = 90°）。');
+}
+
+function transformGeometryByPointMovement(dx, dy, selectedPoints) {
+  const movedPoints = new Set(selectedPoints);
+
+  state.lines.forEach(ln => {
+    if (movedPoints.has(ln.p1)) ln.p1.x += dx, ln.p1.y += dy;
+    if (movedPoints.has(ln.p2)) ln.p2.x += dx, ln.p2.y += dy;
+    if (ln.through && movedPoints.has(ln.through)) ln.through.x += dx, ln.through.y += dy;
+  });
+
+  state.circles.forEach(c => {
+    if (movedPoints.has(c.center)) c.center.x += dx, c.center.y += dy;
+    if (movedPoints.has(c.pointOn)) c.pointOn.x += dx, c.pointOn.y += dy;
+  });
+
+  state.polygons.forEach(poly => {
+    poly.points.forEach(p => {
+      if (movedPoints.has(p)) p.x += dx, p.y += dy;
+    });
+  });
+
+  state.measures.forEach(m => {
+    ['p1','p2','p3','vertex'].forEach(key => {
+      if (m[key] && movedPoints.has(m[key])) {
+        m[key].x += dx;
+        m[key].y += dy;
+      }
+    });
+  });
+
+  state.graphs.forEach(g => {
+    g.points.forEach(p => {
+      if (movedPoints.has(p)) {
+        p.x += dx;
+        p.y += dy;
+      }
+    });
+  });
+}
+
+  // 基础状态 
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const statusLine = document.getElementById('statusLine');
+  const statsPanel = document.getElementById('statsPanel');
+  const currentToolLabel = document.getElementById('currentToolLabel');
+
+  const ui = { showGrid: true, showAxis: true, showLabels: true };
+
+  const world = {
+    scale: 40,
+    originX: 0,
+    originY: 0
+  };
+
+  //  START: ADDED HISTORY & UNDO CODE 
+  const HISTORY_LIMIT = 20; // 限制历史记录的步数
+  const geometryHistory = []; // 存储几何状态
+
+  function saveGeometryState() {
+    // 1. 达到限制时移除最旧的状态
+    if (geometryHistory.length >= HISTORY_LIMIT) {
+      geometryHistory.shift();
+    }
+    // 2. 深度克隆当前几何状态并保存
+    const currentState = {
+      points: JSON.parse(JSON.stringify(state.points)),
+      lines: JSON.parse(JSON.stringify(state.lines)),
+      circles: JSON.parse(JSON.stringify(state.circles)),
+      polygons: JSON.parse(JSON.stringify(state.polygons)),
+      measures: JSON.parse(JSON.stringify(state.measures)),
+      graphs: JSON.parse(JSON.stringify(state.graphs)),
+      pointNameCounter: state.pointNameCounter
+    };
+    geometryHistory.push(currentState);
+  }
+
+  function undo() {
+    if (geometryHistory.length > 0) {
+      const previousState = geometryHistory.pop();
+      
+      // 恢复状态
+      state.points = previousState.points;
+      state.lines = previousState.lines;
+      state.circles = previousState.circles;
+      state.polygons = previousState.polygons;
+      state.measures = previousState.measures;
+      state.graphs = previousState.graphs;
+      state.pointNameCounter = previousState.pointNameCounter;
+      
+      // 清除暂存状态，防止对象引用失效
+      state.selectedPoints.clear();
+      state.dragPoint = null;
+      state.temp = {
+        firstPoint: null,
+        polygonPoints: [],
+        measurePoints: [],
+        firstLine: null,
+        specialPoints: []
+      };
+      
+      updateStats();
+      setStatus('已撤销上一步操作。');
+    } else {
+      setStatus('没有可撤销的操作了。');
+    }
+  }
+
+  const state = {
+    points: [],
+    lines: [],
+    circles: [],
+    polygons: [],
+    measures: [],
+    graphs: [],
+    currentTool: 'select',
+    dragPoint: null,
+    dragOffset: { x: 0, y: 0 },
+    isPanning: false,
+    panStart: { x: 0, y: 0 },
+    panOriginStart: { x: 0, y: 0 },
+    temp: {
+      firstPoint: null,
+      polygonPoints: [],
+      measurePoints: [],
+      firstLine: null,
+      specialPoints: []   // 新增：特殊线段辅助选点
+    },
+    pointNameCounter: 0,
+    selectedPoints: new Set(),
+    activeRotation: null
+  };
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    world.originX = canvas.width / 2;
+    world.originY = canvas.height / 2;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // 坐标转换 
+  function worldToScreen(p) {
+    return {
+      x: world.originX + p.x * world.scale,
+      y: world.originY - p.y * world.scale
+    };
+  }
+  function screenToWorld(x, y) {
+    return {
+      x: (x - world.originX) / world.scale,
+      y: (world.originY - y) / world.scale
+    };
+  }
+  function distanceWorld(a, b) {
+    const dx = a.x - b.x, dy = a.y - b.y;
+    return Math.sqrt(dx*dx + dy*dy);
+  }
+  function distanceScreen(ax, ay, bx, by) {
+    const dx = ax - bx, dy = ay - by;
+    return Math.sqrt(dx*dx + dy*dy);
+  }
+
+  // 投影：点 P 到直线 AB 的垂足
+  function projectPointToLine(P, A, B) {
+    const vx = B.x - A.x, vy = B.y - A.y;
+    const wx = P.x - A.x, wy = P.y - A.y;
+    const len2 = vx*vx + vy*vy;
+    if (len2 === 0) return {x:A.x,y:A.y};
+    const t = (vx*wx + vy*wy) / len2;
+    return { x: A.x + t*vx, y: A.y + t*vy };
+  }
+
+  // 线段交点
+  function lineIntersection(p1,p2,p3,p4) {
+    // p1p2 与 p3p4
+    const x1=p1.x,y1=p1.y,x2=p2.x,y2=p2.y;
+    const x3=p3.x,y3=p3.y,x4=p4.x,y4=p4.y;
+    const den = (x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);
+    if (Math.abs(den) < 1e-9) return null;
+    const px = ((x1*y2 - y1*x2)*(x3-x4)-(x1-x2)*(x3*y4 - y3*x4))/den;
+    const py = ((x1*y2 - y1*x2)*(y3-y4)-(y1-y2)*(x3*y4 - y3*x4))/den;
+    return {x:px,y:py};
+  }
+
+  // 向量旋转
+  function rotateVector(vx,vy,deg) {
+    const rad = deg*Math.PI/180;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return {x:vx*c - vy*s, y:vx*s + vy*c};
+  }
+
+  // 点与线查找 
+  function nextPointName() {
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const idx = state.pointNameCounter++;
+    const base = letters[idx % letters.length];
+    const n = Math.floor(idx / letters.length);
+    return n === 0 ? base : base + n;
+  }
+
+  function findPointNearScreen(worldPos) {
+    const s = worldToScreen(worldPos);
+    let closest = null, minDist = 9999;
+    for (const p of state.points) {
+      const sp = worldToScreen(p);
+      const d = distanceScreen(s.x, s.y, sp.x, sp.y);
+      if (d < 10 && d < minDist) {
+        minDist = d;
+        closest = p;
+      }
+    }
+    return closest;
+  }
+  function createPoint(worldPos, reuseIfClose = true, nameOverride = null) {
+    if (reuseIfClose) {
+      const near = findPointNearScreen(worldPos);
+      if (near) return near;
+    }
+    saveGeometryState(); // <-- 仅在创建新点时保存
+    const p = {
+      id: 'P' + (state.points.length + 1),
+      x: worldPos.x,
+      y: worldPos.y,
+      name: ui.showLabels ? (nameOverride || nextPointName()) : (nameOverride || ''),
+      fixed: false
+    };
+    state.points.push(p);
+    updateStats();
+    return p;
+  }
+  function findPointByScreenPos(x, y, maxDist = 10) {
+    let closest = null, minDist = maxDist;
+    for (const p of state.points) {
+      const sp = worldToScreen(p);
+      const d = distanceScreen(x, y, sp.x, sp.y);
+      if (d <= minDist) {
+        minDist = d;
+        closest = p;
+      }
+    }
+    return closest;
+  }
+
+  function pointToSegmentDistance(p, a, b) {
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const wx = p.x - a.x, wy = p.y - a.y;
+    const c1 = vx*wx + vy*wy;
+    if (c1 <= 0) return distanceScreen(p.x, p.y, a.x, a.y);
+    const c2 = vx*vx + vy*vy;
+    if (c2 <= c1) return distanceScreen(p.x, p.y, b.x, b.y);
+    const t = c1 / c2;
+    const projx = a.x + t * vx;
+    const projy = a.y + t * vy;
+    return distanceScreen(p.x, p.y, projx, projy);
+  }
+
+  function lineSampleForScreen(lineObj) {
+    const { width, height } = canvas;
+    if (lineObj.type === 'segment') {
+      const a = worldToScreen(lineObj.p1);
+      const b = worldToScreen(lineObj.p2);
+      return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
+    }
+    if (lineObj.type === 'line') {
+      const a = worldToScreen(lineObj.p1);
+      const b = worldToScreen(lineObj.p2);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.sqrt(dx*dx + dy*dy) || 1;
+      const nx = dx / len, ny = dy / len;
+      const big = Math.max(width, height);
+      return {
+        ax: a.x - nx*big, ay: a.y - ny*big,
+        bx: a.x + nx*big, by: a.y + ny*big
+      };
+    }
+    if (lineObj.type === 'parallel' || lineObj.type === 'perpendicular') {
+      const base = lineObj.base;
+      const baseSample = lineSampleForScreen(
+        base.type ? base : { type: 'line', p1: {x:-1,y:0}, p2:{x:1,y:0} }
+      );
+      let dx = baseSample.bx - baseSample.ax;
+      let dy = baseSample.by - baseSample.ay;
+      if (lineObj.type === 'perpendicular') {
+        const t = dx; dx = -dy; dy = t;
+      }
+      const len = Math.sqrt(dx*dx + dy*dy) || 1;
+      const nx = dx / len, ny = dy / len;
+      const tp = worldToScreen(lineObj.through);
+      const big = Math.max(width, height);
+      return {
+        ax: tp.x - nx*big, ay: tp.y - ny*big,
+        bx: tp.x + nx*big, by: tp.y + ny*big
+      };
+    }
+    return { ax:0, ay:0, bx:0, by:0 };
+  }
+
+  function findLineOrSegmentByScreenPos(x, y, tolerance = 6) {
+    let closest = null, minDist = tolerance;
+    for (const ln of state.lines) {
+      const sample = lineSampleForScreen(ln);
+      const d = pointToSegmentDistance(
+        {x,y},
+        {x:sample.ax, y:sample.ay},
+        {x:sample.bx, y:sample.by}
+      );
+      if (d < minDist) {
+        minDist = d;
+        closest = ln;
+      }
+    }
+    return closest;
+  }
+
+  //  对象创建 
+  function addSegment(p1, p2) {
+    saveGeometryState();
+    state.lines.push({ type:'segment', p1, p2 });
+    updateStats();
+  }
+  function addLine(p1, p2) {
+    saveGeometryState();
+    state.lines.push({ type:'line', p1, p2 });
+    updateStats();
+  }
+  function addCircle(center, pointOn) {
+    saveGeometryState();
+    state.circles.push({ center, pointOn });
+    updateStats();
+  }
+  function addPolygon(points) {
+    saveGeometryState();
+    state.polygons.push({ points:[...points] });
+    updateStats();
+  }
+  function addParallel(baseLine, throughPoint) {
+    saveGeometryState();
+    state.lines.push({ type:'parallel', base:baseLine, through:throughPoint });
+    updateStats();
+  }
+  function addPerpendicular(baseLine, throughPoint) {
+    saveGeometryState();
+    state.lines.push({ type:'perpendicular', base:baseLine, through:throughPoint });
+    updateStats();
+  }
+  function addMeasureDistance(p1, p2) {
+    saveGeometryState();
+    state.measures.push({ type:'distance', p1, p2 });
+    updateStats();
+  }
+  function addMeasureAngle(p1, vertex, p3) {
+    saveGeometryState();
+    state.measures.push({ type:'angle', p1, vertex, p3 });
+    updateStats();
+  }
+  function addGraph(points) {
+    saveGeometryState();
+    state.graphs.push({ points });
+    updateStats();
+  }
+
+  function updateStats() {
+    statsPanel.textContent =
+      `点：${state.points.length}，线/线段：${state.lines.length}` +
+      `，圆：${state.circles.length}，多边形：${state.polygons.length}` +
+      `，函数图像：${state.graphs.length}，测量：${state.measures.length}`;
+  }
+
+  // 绘制 
+  function drawGrid() {
+    const { width, height } = canvas;
+    const step = world.scale;
+    ctx.save();
+    ctx.lineWidth = 1;
+
+    if (ui.showGrid) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.beginPath();
+      for (let x = world.originX % step; x <= width; x += step) {
+        ctx.moveTo(x, 0); ctx.lineTo(x, height);
+      }
+      for (let y = world.originY % step; y <= height; y += step) {
+        ctx.moveTo(0, y); ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+    }
+
+    if (ui.showAxis) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(0, world.originY); ctx.lineTo(width, world.originY);
+      ctx.moveTo(world.originX, 0); ctx.lineTo(world.originX, height);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = '11px system-ui';
+      ctx.fillText('x', width-12, world.originY-4);
+      ctx.fillText('y', world.originX+4, 12);
+      ctx.beginPath();
+      ctx.arc(world.originX, world.originY, 3, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawLines() {
+    ctx.save();
+    for (const ln of state.lines) {
+      const isSegment = ln.type === 'segment';
+      const isConstr = ln.type === 'parallel' || ln.type === 'perpendicular';
+      const sample = lineSampleForScreen(ln);
+      ctx.beginPath();
+      ctx.moveTo(sample.ax, sample.ay);
+      ctx.lineTo(sample.bx, sample.by);
+
+      if (isSegment) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#4da3ff';
+      } else if (isConstr) {
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6,4]);
+        ctx.strokeStyle = '#ffb54d';
+      } else {
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#6cffd4';
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (isSegment) {
+        const a = worldToScreen(ln.p1);
+        const b = worldToScreen(ln.p2);
+        ctx.beginPath();
+        ctx.arc(a.x,a.y,3,0,Math.PI*2);
+        ctx.arc(b.x,b.y,3,0,Math.PI*2);
+        ctx.fillStyle = '#4da3ff';
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawCircles() {
+    ctx.save();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#e46fff';
+    for (const c of state.circles) {
+      const center = worldToScreen(c.center);
+      const edge = worldToScreen(c.pointOn);
+      const r = distanceScreen(center.x, center.y, edge.x, edge.y);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, r, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPolygons() {
+    ctx.save();
+    for (const poly of state.polygons) {
+      if (poly.points.length < 2) continue;
+      ctx.beginPath();
+      const first = worldToScreen(poly.points[0]);
+      ctx.moveTo(first.x, first.y);
+      for (let i=1;i<poly.points.length;i++) {
+        const p = worldToScreen(poly.points[i]);
+        ctx.lineTo(p.x,p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(76,130,255,0.12)';
+      ctx.strokeStyle = '#4c82ff';
+      ctx.lineWidth = 1.5;
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGraphs() {
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#9ef3ff';
+    for (const g of state.graphs) {
+      if (!g.points || g.points.length < 2) continue;
+      ctx.beginPath();
+      const first = worldToScreen(g.points[0]);
+      ctx.moveTo(first.x, first.y);
+      for (let i=1;i<g.points.length;i++) {
+        const p = worldToScreen(g.points[i]);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMeasures() {
+    ctx.save();
+    ctx.font = '12px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const m of state.measures) {
+      if (m.type === 'distance') {
+        const a = worldToScreen(m.p1);
+        const b = worldToScreen(m.p2);
+        const midx = (a.x + b.x)/2;
+        const midy = (a.y + b.y)/2;
+        const len = distanceWorld(m.p1, m.p2);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(len.toFixed(2), midx, midy-8);
+      } else if (m.type === 'angle') {
+        const p1s = worldToScreen(m.p1);
+        const vs = worldToScreen(m.vertex);
+        const p3s = worldToScreen(m.p3);
+        const v1x = p1s.x - vs.x, v1y = p1s.y - vs.y;
+        const v2x = p3s.x - vs.x, v2y = p3s.y - vs.y;
+        const dot = v1x*v2x + v1y*v2y;
+        const len1 = Math.sqrt(v1x*v1x+v1y*v1y) || 1;
+        const len2 = Math.sqrt(v2x*v2x+v2y*v2y) || 1;
+        const cos = dot/(len1*len2);
+        const angleRad = Math.acos(Math.min(1,Math.max(-1,cos)));
+        const angleDeg = angleRad*180/Math.PI;
+        const r = 25;
+        const a1 = Math.atan2(v1y,v1x);
+        const a2 = Math.atan2(v2y,v2x);
+        ctx.beginPath();
+        ctx.strokeStyle = '#ffeb3b';
+        ctx.lineWidth = 1.5;
+        ctx.arc(vs.x,vs.y,r,a1,a2,false);
+        ctx.stroke();
+        const mid = (a1+a2)/2;
+        const tx = vs.x + (r+15)*Math.cos(mid);
+        const ty = vs.y + (r+15)*Math.sin(mid);
+        ctx.fillStyle = '#ffeb3b';
+        ctx.fillText(angleDeg.toFixed(1)+'°',tx,ty);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawPoints() {
+    ctx.save();
+    for (const p of state.points) {
+      const s = worldToScreen(p);
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,3.5,0,Math.PI*2);
+      if (state.selectedPoints.has(p)) {
+        ctx.fillStyle = '#ffeb3b';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+      }
+      ctx.fill(); ctx.stroke();
+      if (ui.showLabels && p.name) {
+        ctx.font = '11px system-ui';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(p.name, s.x+5, s.y-3);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTempObjects() {
+    const tool = state.currentTool;
+    const temp = state.temp;
+    ctx.save();
+    ctx.setLineDash([5,5]);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    if (tool === 'polygon' && temp.polygonPoints.length>=1) {
+      ctx.beginPath();
+      const first = worldToScreen(temp.polygonPoints[0]);
+      ctx.moveTo(first.x, first.y);
+      for (let i=1;i<temp.polygonPoints.length;i++) {
+        const p = worldToScreen(temp.polygonPoints[i]);
+        ctx.lineTo(p.x,p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let lastFrameTime = performance.now();
+
+  function render(now) {
+    const dt = (now - lastFrameTime)/1000;
+    lastFrameTime = now;
+
+    if (state.activeRotation) {
+      stepRotation(dt);
+    }
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawGrid();
+    drawPolygons();
+    drawLines();
+    drawCircles();
+    drawGraphs();
+    drawMeasures();
+    drawPoints();
+    drawTempObjects();
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+
+  // 状态与事件 
+  function setStatus(msg) { statusLine.textContent = msg; }
+
+  let lastMousePos = {x:0,y:0};
+  let mouseDownPos = null;
+  let mouseDownPoint = null;
+
+  canvas.addEventListener('mousedown', (e)=>{
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    lastMousePos = {x,y};
+    mouseDownPos = {x,y};
+    const tool = state.currentTool;
+
+    if (e.ctrlKey || e.metaKey) {
+      state.isPanning = true;
+      state.panStart = {x,y};
+      state.panOriginStart = {x:world.originX, y:world.originY};
+      canvas.style.cursor = 'grab';
+      return;
+    }
+
+    if (tool === 'select') {
+      const p = findPointByScreenPos(x,y,10);
+      mouseDownPoint = p;
+      if (p && !e.shiftKey) {
+        state.dragPoint = p;
+        const wp = screenToWorld(x,y);
+        state.dragOffset = { x:p.x-wp.x, y:p.y-wp.y };
+        canvas.style.cursor = 'grabbing';
+      }
+      return;
+    }
+
+    handleToolClick(x,y, e);
+  });
+
+  canvas.addEventListener('mousemove',(e)=>{
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    lastMousePos = {x,y};
+
+    if (state.isPanning) {
+      const dx = x - state.panStart.x;
+      const dy = y - state.panStart.y;
+      world.originX = state.panOriginStart.x + dx;
+      world.originY = state.panOriginStart.y + dy;
+      return;
+    }
+
+    if (state.dragPoint && state.currentTool === 'select') {
+      const worldPos = screenToWorld(x,y);
+      state.dragPoint.x = worldPos.x + state.dragOffset.x;
+      state.dragPoint.y = worldPos.y + state.dragOffset.y;
+    }
+  });
+
+  canvas.addEventListener('mouseup',(e)=>{
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (state.currentTool === 'select') {
+      if (!state.isPanning) {
+        const moved = mouseDownPos
+          ? distanceScreen(mouseDownPos.x, mouseDownPos.y, x, y)
+          : 999;
+        if (moved < 3 && mouseDownPoint) {
+          if (e.shiftKey) {
+            if (state.selectedPoints.has(mouseDownPoint)) {
+              state.selectedPoints.delete(mouseDownPoint);
+            } else {
+              state.selectedPoints.add(mouseDownPoint);
+            }
+          } else {
+            state.selectedPoints.clear();
+            state.selectedPoints.add(mouseDownPoint);
+          }
+        }
+      }
+    }
+
+    state.dragPoint = null;
+    mouseDownPoint = null;
+    mouseDownPos = null;
+    if (!state.isPanning) {
+      canvas.style.cursor = 'crosshair';
+    } else {
+      canvas.style.cursor = 'crosshair';
+      state.isPanning = false;
+    }
+  });
+
+  canvas.addEventListener('mouseleave',()=>{
+    state.dragPoint = null;
+    state.isPanning = false;
+    canvas.style.cursor = 'crosshair';
+  });
+
+  canvas.addEventListener('dblclick',(e)=>{
+    const tool = state.currentTool;
+    if (tool === 'polygon' && state.temp.polygonPoints.length>=3) {
+      addPolygon(state.temp.polygonPoints);
+      state.temp.polygonPoints = [];
+      setStatus('多边形已完成。');
+    }
+  });
+
+  canvas.addEventListener('wheel',(e)=>{
+    e.preventDefault();
+    const delta = -e.deltaY;
+    const zoomFactor = delta>0?1.1:0.9;
+    const mouse = lastMousePos;
+    const before = screenToWorld(mouse.x,mouse.y);
+    world.scale *= zoomFactor;
+    world.scale = Math.max(10,Math.min(200,world.scale));
+    const after = screenToWorld(mouse.x,mouse.y);
+    world.originX += (after.x-before.x)*world.scale;
+    world.originY -= (after.y-before.y)*world.scale;
+  },{passive:false});
+
+  function handleToolClick(x,y,e) {
+    const tool = state.currentTool;
+    const worldPos = screenToWorld(x,y);
+    const temp = state.temp;
+
+    // 基础构造工具
+    if (tool === 'point') {
+      const p = createPoint(worldPos,true);
+      setStatus('创建点 '+(p.name||''));
+      return;
+    }
+    if (tool === 'segment') {
+      const p = createPoint(worldPos,true);
+      if (!temp.firstPoint) {
+        temp.firstPoint = p;
+        setStatus('已选择起点，再次点击终点。');
+      } else {
+        if (p !== temp.firstPoint) addSegment(temp.firstPoint,p);
+        temp.firstPoint = null;
+        setStatus('线段已创建。');
+      }
+      return;
+    }
+    if (tool === 'line') {
+      const p = createPoint(worldPos,true);
+      if (!temp.firstPoint) {
+        temp.firstPoint = p;
+        setStatus('已选择第一点，再次点击第二点创建直线。');
+      } else {
+        if (p !== temp.firstPoint) addLine(temp.firstPoint,p);
+        temp.firstPoint = null;
+        setStatus('直线已创建。');
+      }
+      return;
+    }
+    if (tool === 'circle') {
+      const p = createPoint(worldPos,true);
+      if (!temp.firstPoint) {
+        temp.firstPoint = p;
+        setStatus('已选择圆心，再次点击圆上一点。');
+      } else {
+        if (p !== temp.firstPoint) addCircle(temp.firstPoint,p);
+        temp.firstPoint = null;
+        setStatus('圆已创建。');
+      }
+      return;
+    }
+    if (tool === 'polygon') {
+      const p = createPoint(worldPos,true);
+      temp.polygonPoints.push(p);
+      setStatus('多边形顶点数：'+temp.polygonPoints.length+'，双击结束。');
+      return;
+    }
+    if (tool === 'parallel' || tool === 'perpendicular') {
+      if (!temp.firstLine) {
+        const ln = findLineOrSegmentByScreenPos(x,y);
+        if (ln) {
+          temp.firstLine = ln;
+          setStatus('已选择基准线，请点击过某点的位置。');
+        } else {
+          setStatus('请先点击一条线或线段作为基准。');
+        }
+      } else {
+        const p = createPoint(worldPos,true);
+        if (tool === 'parallel') {
+          addParallel(temp.firstLine,p);
+          setStatus('平行线已创建。');
+        } else {
+          addPerpendicular(temp.firstLine,p);
+          setStatus('垂线已创建。');
+        }
+        temp.firstLine = null;
+      }
+      return;
+    }
+    if (tool === 'distance') {
+      const p = createPoint(worldPos,true);
+      temp.measurePoints.push(p);
+      if (temp.measurePoints.length===2) {
+        addMeasureDistance(temp.measurePoints[0],temp.measurePoints[1]);
+        setStatus('长度测量已创建。');
+        temp.measurePoints = [];
+      } else {
+        setStatus('已选择第一个点，请选择第二个点。');
+      }
+      return;
+    }
+    if (tool === 'angle') {
+      const p = createPoint(worldPos,true);
+      temp.measurePoints.push(p);
+      if (temp.measurePoints.length===3) {
+        addMeasureAngle(temp.measurePoints[0],temp.measurePoints[1],temp.measurePoints[2]);
+        setStatus('角度测量已创建。');
+        temp.measurePoints = [];
+      } else if (temp.measurePoints.length===1) {
+        setStatus('已选择第一点，请选择顶点（第二点）。');
+      } else if (temp.measurePoints.length===2) {
+        setStatus('已选择顶点，请选择第三点。');
+      }
+      return;
+    }
+
+    // 特殊线段工具
+    // 角平分线（从顶点出发平分角）
+    if (tool === 'angleBisector') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('角平分线：已选择角的顶点，请选择第一条边上的点。');
+      } else if (temp.specialPoints.length === 2) {
+        setStatus('角平分线：已选择第一条边上的点，请选择第二条边上的点。');
+      } else if (temp.specialPoints.length === 3) {
+        const V = temp.specialPoints[0];
+        const P1 = temp.specialPoints[1];
+        const P2 = temp.specialPoints[2];
+        const v1 = { x:P1.x-V.x, y:P1.y-V.y };
+        const v2 = { x:P2.x-V.x, y:P2.y-V.y };
+        const len1 = Math.hypot(v1.x,v1.y);
+        const len2 = Math.hypot(v2.x,v2.y);
+        if (!len1 || !len2) {
+          setStatus('角平分线构造失败：边长为 0。');
+          temp.specialPoints = [];
+          return;
+        }
+        v1.x/=len1; v1.y/=len1;
+        v2.x/=len2; v2.y/=len2;
+        const dir = { x:v1.x+v2.x, y:v1.y+v2.y };
+        const dlen = Math.hypot(dir.x,dir.y);
+        if (!dlen) {
+          setStatus('角平分线构造失败：两边共线。');
+          temp.specialPoints = [];
+          return;
+        }
+        dir.x/=dlen; dir.y/=dlen;
+        const B = createPoint({x:V.x+dir.x, y:V.y+dir.y}, false);
+        addLine(V,B);
+        setStatus('已构造角平分线（从顶点出发）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 中位线（连接三角形两边中点，默认：以第一个点为顶点的两条边）
+    if (tool === 'midline') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('中位线：请选择三角形的第一个顶点。');
+      } else if (temp.specialPoints.length === 2) {
+        setStatus('中位线：请选择第二个顶点。');
+      } else if (temp.specialPoints.length === 3) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        const C = temp.specialPoints[2];
+        const M1 = createPoint({x:(A.x+B.x)/2,y:(A.y+B.y)/2}, false, 'M1');
+        const M2 = createPoint({x:(A.x+C.x)/2,y:(A.y+C.y)/2}, false, 'M2');
+        addSegment(M1,M2);
+        setStatus('已构造中位线（连接以第一个顶点为端点的两条边的中点）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 中线（顶点到对边中点，第一点为顶点，二三点构成对边）
+    if (tool === 'median') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('中线：请选择作为顶点的点。');
+      } else if (temp.specialPoints.length === 2) {
+        setStatus('中线：请选择对边的第二个端点。');
+      } else if (temp.specialPoints.length === 3) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        const C = temp.specialPoints[2];
+        const M = createPoint({x:(B.x+C.x)/2,y:(B.y+C.y)/2}, false, 'M');
+        addSegment(A,M);
+        setStatus('已构造中线（顶点到对边中点）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 高线（顶点到对边的垂足）
+    if (tool === 'altitude') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('高线：请选择作为顶点的点。');
+      } else if (temp.specialPoints.length === 2) {
+        setStatus('高线：请选择对边的第二个端点。');
+      } else if (temp.specialPoints.length === 3) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        const C = temp.specialPoints[2];
+        const Hcoord = projectPointToLine(A,B,C);
+        const H = createPoint(Hcoord,false,'H');
+        addSegment(A,H);
+        setStatus('已构造高线（从顶点垂直对边）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 垂直平分线（线段中点 + 垂线）
+    if (tool === 'perpBisector') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('垂直平分线：请选择线段的第一个端点。');
+      } else if (temp.specialPoints.length === 2) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        const M = createPoint({x:(A.x+B.x)/2,y:(A.y+B.y)/2}, false, 'M');
+        const base = {type:'line', p1:A, p2:B};
+        addPerpendicular(base,M);
+        setStatus('已构造垂直平分线（经过中点且垂直该线段）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 圆的切线（已知圆心与切点）
+    if (tool === 'circleTangent') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('圆的切线：请选择圆心（或半径起点）。');
+      } else if (temp.specialPoints.length === 2) {
+        const O = temp.specialPoints[0];
+        const T = temp.specialPoints[1];
+        const base = {type:'line', p1:O, p2:T};
+        addPerpendicular(base,T);
+        setStatus('已构造圆的切线（与半径 OT 垂直）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 弦（两点连线）
+    if (tool === 'chord') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('弦：请选择圆上的第一个点。');
+      } else if (temp.specialPoints.length === 2) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        addSegment(A,B);
+        setStatus('已构造弦（两点连线）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 梯形中位线（按顺时针/逆时针输入四个顶点 A,B,C,D）
+    if (tool === 'trapMidline') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      const n = temp.specialPoints.length;
+      if (n === 1) setStatus('梯形中位线：请选择第一个顶点 A。');
+      else if (n === 2) setStatus('梯形中位线：请选择第二个顶点 B。');
+      else if (n === 3) setStatus('梯形中位线：请选择第三个顶点 C。');
+      else if (n === 4) {
+        const A = temp.specialPoints[0];
+        const B = temp.specialPoints[1];
+        const C = temp.specialPoints[2];
+        const D = temp.specialPoints[3];
+        const M1 = createPoint({x:(B.x+C.x)/2,y:(B.y+C.y)/2}, false, 'M1');
+        const M2 = createPoint({x:(D.x+A.x)/2,y:(D.y+A.y)/2}, false, 'M2');
+        addSegment(M1,M2);
+        setStatus('已构造梯形中位线（连接两腰中点，假设 AB 与 CD 为底）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 相似三角形对应线段（两三角形各 3 个顶点）
+    if (tool === 'similarCorrSeg') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      const n = temp.specialPoints.length;
+      if (n === 1) setStatus('相似对应线段：请选择第一个三角形的第 1 个点。');
+      else if (n === 2) setStatus('相似对应线段：请选择第一个三角形的第 2 个点。');
+      else if (n === 3) setStatus('相似对应线段：请选择第一个三角形的第 3 个点。');
+      else if (n === 4) setStatus('相似对应线段：请选择第二个三角形的第 1 个点（对应第一个三角形的第 1 个点）。');
+      else if (n === 5) setStatus('相似对应线段：请选择第二个三角形的第 2 个点。');
+      else if (n === 6) {
+        const A1 = temp.specialPoints[0];
+        const B1 = temp.specialPoints[1];
+        const C1 = temp.specialPoints[2];
+        const A2 = temp.specialPoints[3];
+        const B2 = temp.specialPoints[4];
+        const C2 = temp.specialPoints[5];
+        addSegment(A1,A2);
+        addSegment(B1,B2);
+        addSegment(C1,C2);
+        setStatus('已构造三角形相似对应线段（AA1, BB2, CC2）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 圆锥曲线对称轴：两焦点连线
+    if (tool === 'conicAxis') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('圆锥曲线对称轴：请选择第一个焦点 F1。');
+      } else if (temp.specialPoints.length === 2) {
+        const F1 = temp.specialPoints[0];
+        const F2 = temp.specialPoints[1];
+        addLine(F1,F2);
+        setStatus('已构造圆锥曲线的对称轴（通过两焦点的直线）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+
+    // 圆锥曲线焦点弦（椭圆焦点弦：F1, F2, 顶点 V）
+    if (tool === 'conicFocusChord') {
+      const p = createPoint(worldPos,true);
+      temp.specialPoints.push(p);
+      if (temp.specialPoints.length === 1) {
+        setStatus('焦点弦：请选择第一个焦点 F1。');
+      } else if (temp.specialPoints.length === 2) {
+        setStatus('焦点弦：请选择第二个焦点 F2。');
+      } else if (temp.specialPoints.length === 3) {
+        const F1 = temp.specialPoints[0];
+        const F2 = temp.specialPoints[1];
+        const V  = temp.specialPoints[2];
+
+        const O = {x:(F1.x+F2.x)/2, y:(F1.y+F2.y)/2};
+        const axisVec = {x:F2.x-F1.x, y:F2.y-F1.y};
+        const axisLen = Math.hypot(axisVec.x,axisVec.y);
+        if (!axisLen) {
+          setStatus('焦点弦构造失败：两焦点重合。');
+          temp.specialPoints = [];
+          return;
+        }
+        const u = {x:axisVec.x/axisLen, y:axisVec.y/axisLen};
+        const OV = {x:V.x-O.x, y:V.y-O.y};
+        const a = Math.hypot(OV.x,OV.y);
+        const c = axisLen/2;
+        const b2 = a*a - c*c;
+        if (a<=0 || b2<=0) {
+          setStatus('焦点弦构造失败：给定点不满足椭圆条件（a^2 > c^2）。');
+          temp.specialPoints = [];
+          return;
+        }
+        const l = b2 / a; // 半焦点弦长度
+        const perp = {x:-u.y, y:u.x};
+        const P = createPoint({x:F1.x + perp.x*l, y:F1.y + perp.y*l}, false, 'P');
+        const Q = createPoint({x:F1.x - perp.x*l, y:F1.y - perp.y*l}, false, 'Q');
+        addSegment(P,Q);
+        addLine(F1,F2);
+        setStatus('已构造椭圆的焦点弦（以 F1 为焦点，V 为顶点解析几何精确计算）。');
+        temp.specialPoints = [];
+      }
+      return;
+    }
+  }
+
+  // 工具栏按钮 
+  const toolButtons = document.querySelectorAll('.tool-btn[data-tool]');
+  toolButtons.forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      toolButtons.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const tool = btn.getAttribute('data-tool');
+      state.currentTool = tool;
+      state.temp.firstPoint = null;
+      state.temp.polygonPoints = [];
+      state.temp.measurePoints = [];
+      state.temp.firstLine = null;
+      state.temp.specialPoints = [];
+      canvas.style.cursor = (tool==='select')?'default':'crosshair';
+      const toolNameMap = {
+        select:'选择/拖动', point:'点', segment:'线段', line:'直线',
+        circle:'圆', polygon:'多边形', parallel:'平行线', perpendicular:'垂线',
+        distance:'长度测量', angle:'角度测量',
+        angleBisector:'角平分线', midline:'中位线', median:'中线',
+        altitude:'高线', perpBisector:'垂直平分线',
+        circleTangent:'圆的切线', chord:'弦',
+        trapMidline:'梯形中位线',
+        similarCorrSeg:'相似对应线段',
+        conicAxis:'圆锥曲线对称轴',
+        conicFocusChord:'圆锥曲线焦点弦'
+      };
+      currentToolLabel.textContent = toolNameMap[tool] || tool;
+      setStatus('当前工具：'+(toolNameMap[tool]||tool)+'。');
+    });
+  });
+
+  document.getElementById('resetViewBtn').addEventListener('click',()=>{
+    world.scale = 40;
+    world.originX = canvas.width/2;
+    world.originY = canvas.height/2;
+    setStatus('视图已重置。');
+  });
+  document.getElementById('clearAllBtn').addEventListener('click',()=>{
+    saveGeometryState();
+    state.points = [];
+    state.lines = [];
+    state.circles = [];
+    state.polygons = [];
+    state.measures = [];
+    state.graphs = [];
+    state.selectedPoints.clear();
+    state.temp.firstPoint = null;
+    state.temp.polygonPoints = [];
+    state.temp.measurePoints = [];
+    state.temp.firstLine = null;
+    state.temp.specialPoints = [];
+    state.pointNameCounter = 0;
+    state.activeRotation = null;
+    updateStats();
+    setStatus('画板已清空。');
+  });
+
+  document.getElementById('toggleGrid').addEventListener('change',e=>ui.showGrid = e.target.checked);
+  document.getElementById('toggleAxis').addEventListener('change',e=>ui.showAxis = e.target.checked);
+  document.getElementById('toggleLabels').addEventListener('change',e=>ui.showLabels = e.target.checked);
+
+  // 坐标输入 
+  function parseNumber(v) {
+    const n = parseFloat(v);
+    return isNaN(n)?null:n;
+  }
+  document.getElementById('addPointFromCoord').addEventListener('click',()=>{
+    const name = document.getElementById('coordPointName').value.trim();
+    const x = parseNumber(document.getElementById('coordPointX').value);
+    const y = parseNumber(document.getElementById('coordPointY').value);
+    if (x===null || y===null) {
+      setStatus('请输入合法的 x, y 数值。');
+      return;
+    }
+    saveGeometryState();
+    const p = createPoint({x,y}, false, name || null);
+    setStatus('已通过坐标创建点 '+(p.name||''));
+  });
+
+  document.getElementById('addSegmentFromCoords').addEventListener('click',()=>{
+    const Ax = parseNumber(document.getElementById('segAx').value);
+    const Ay = parseNumber(document.getElementById('segAy').value);
+    const Bx = parseNumber(document.getElementById('segBx').value);
+    const By = parseNumber(document.getElementById('segBy').value);
+    if ([Ax,Ay,Bx,By].some(v=>v===null)) {
+      setStatus('请完整输入 A(x,y), B(x,y) 坐标。');
+      return;
+    }
+    saveGeometryState();
+    const A = createPoint({x:Ax,y:Ay}, false);
+    const B = createPoint({x:Bx,y:By}, false);
+    addSegment(A,B);
+    setStatus('已通过坐标创建线段 AB。');
+  });
+
+  //  变换：平移 / 旋转 / 对称
+  function getSelectedPointsArray() {
+    return Array.from(state.selectedPoints);
+  }
+
+  document.getElementById('applyTranslate').addEventListener('click',()=>{
+    const pts = getSelectedPointsArray();
+    if (pts.length===0) {
+      setStatus('请先使用 Shift+点击 选择要平移的点。');
+      return;
+    }
+    saveGeometryState();
+    const dx = parseNumber(document.getElementById('translateDx').value) || 0;
+    const dy = parseNumber(document.getElementById('translateDy').value) || 0;
+    pts.forEach(p=>{
+      p.x += dx; p.y += dy;
+    });
+    setStatus(`已平移选中点：Δx=${dx}, Δy=${dy}。`);
+  });
+
+  function startRotation() {
+    const pts = getSelectedPointsArray();
+    if (pts.length===0) {
+      setStatus('请先选择要旋转的点（Shift+点击）。');
+      return;
+    }
+    
+    let cx = parseNumber(document.getElementById('rotateCx').value);
+    let cy = parseNumber(document.getElementById('rotateCy').value);
+    const angle = parseNumber(document.getElementById('rotateAngle').value) || 0;
+    const speed = parseNumber(document.getElementById('rotateSpeed').value) || 0;
+    const dir = document.getElementById('rotateDir').value;
+    if (cx===null) cx = 0;
+    if (cy===null) cy = 0;
+    const sign = (dir==='ccw') ? 1 : -1;
+
+    if (speed<=0) {
+      saveGeometryState();
+      const rad = angle * Math.PI/180 * sign;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      pts.forEach(p=>{
+        const x = p.x - cx, y = p.y - cy;
+        const nx = x*cos - y*sin;
+        const ny = x*sin + y*cos;
+        p.x = nx + cx;
+        p.y = ny + cy;
+      });
+      setStatus(`已瞬时旋转选中点：中心 (${cx},${cy})，角度 ${angle}°，方向 ${dir==='ccw'?'逆时针':'顺时针'}。`);
+      return;
+    }
+    saveGeometryState();
+    state.activeRotation = {
+      points: pts,
+      cx, cy,
+      remainingAngle: angle,
+      angularSpeed: speed,
+      dirSign: sign
+    };
+    setStatus(`开始旋转：目标角度 ${angle}°，速度 ${speed}°/s，方向 ${dir==='ccw'?'逆时针':'顺时针'}。`);
+  }
+
+  function stepRotation(dt) {
+    const r = state.activeRotation;
+    if (!r) return;
+    const step = r.angularSpeed * dt;
+    if (step <= 0) return;
+    const actual = Math.min(step, r.remainingAngle);
+    const rad = actual * Math.PI/180 * r.dirSign;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    r.points.forEach(p=>{
+      const x = p.x - r.cx, y = p.y - r.cy;
+      const nx = x*cos - y*sin;
+      const ny = x*sin + y*cos;
+      p.x = nx + r.cx;
+      p.y = ny + r.cy;
+    });
+    r.remainingAngle -= actual;
+    if (r.remainingAngle <= 1e-3) {
+      state.activeRotation = null;
+      setStatus('旋转动画已完成。');
+    }
+  }
+
+  document.getElementById('applyRotate').addEventListener('click', startRotation);
+
+  document.getElementById('applyMirror').addEventListener('click',()=>{
+    const pts = getSelectedPointsArray();
+    if (pts.length===0) {
+      setStatus('请先选择要对称的点（Shift+点击）。');
+      return;
+    }
+    saveGeometryState();
+    const axis = document.getElementById('mirrorAxis').value;
+    pts.forEach(p=>{
+      if (axis==='x') {
+        p.y = -p.y;
+      } else if (axis==='y') {
+        p.x = -p.x;
+      } else if (axis==='origin') {
+        p.x = -p.x; p.y = -p.y;
+      }
+    });
+    setStatus(`已关于 ${axis==='x'?'x 轴':axis==='y'?'y 轴':'原点'} 做对称。`);
+  });
+
+  // 函数图像
+  document.getElementById('plotFunction').addEventListener('click',()=>{
+    const expr = document.getElementById('funcExpr').value.trim();
+    const xmin = parseNumber(document.getElementById('funcXMin').value);
+    const xmax = parseNumber(document.getElementById('funcXMax').value);
+    let step = parseNumber(document.getElementById('funcStep').value);
+    if (!expr) { setStatus('请输入函数表达式 f(x)。'); return; }
+    if (xmin===null || xmax===null || xmin>=xmax) {
+      setStatus('请正确设置 x 的起止范围。'); return;
+    }
+    if (!step || step<=0) step = (xmax-xmin)/100;
+    let f;
+    try {
+      f = new Function('x', 'return '+expr+';');
+      f(0);
+    } catch(err) {
+      setStatus('函数表达式有误：'+err.message);
+      return;
+    }
+    const pts = [];
+    for (let x=xmin; x<=xmax+1e-9; x+=step) {
+      let y;
+      try {
+        y = f(x);
+        if (!isFinite(y)) continue;
+        pts.push({x, y});
+      } catch {
+      }
+    }
+    if (pts.length<2) {
+      setStatus('有效采样点过少，请调整表达式或范围。');
+      return;
+    }
+    saveGeometryState();
+    addGraph(pts);
+    setStatus('已绘制函数 y = f(x)，采样点数：'+pts.length+'。');
+  });
+  
+  // ===============================
+  // 一键生成：y = sin x / 直角三角形 / 同心圆
+  // ===============================
+
+  const quickSinBtn = document.getElementById('quickSin');
+  const quickRightTriBtn = document.getElementById('quickRightTri');
+  const quickConcentricBtn = document.getElementById('quickConcentric');
+
+  if (quickSinBtn) {
+    quickSinBtn.addEventListener('click', quickPlotSin);
+  }
+  if (quickRightTriBtn) {
+    quickRightTriBtn.addEventListener('click', quickBuildRightTriangle);
+  }
+  if (quickConcentricBtn) {
+    quickConcentricBtn.addEventListener('click', quickBuildConcentricCircles);
+  }
+
+  // 一键生成 y = sin x
+  function quickPlotSin() {
+    const xMin = -2 * Math.PI;   // 默认区间 [-2π, 2π]
+    const xMax =  2 * Math.PI;
+    const step = 0.05;
+
+    const pts = [];
+    for (let x = xMin; x <= xMax; x += step) {
+      const y = Math.sin(x);
+      if (!isNaN(y) && isFinite(y)) {
+        pts.push({ x, y });
+      }
+    }
+    if (pts.length < 2) {
+      setStatus('生成 y = sin x 失败，采样点太少。');
+      return;
+    }
+    // 和原来的函数绘制保持一致：先入历史，再 addGraph
+    saveGeometryState();
+    addGraph(pts);
+    setStatus('已一键生成函数图像：y = sin x。');
+  }
+
+  // 一键生成直角三角形（示例：A(0,0), B(4,0), C(0,3)，∠A 为直角）
+  function quickBuildRightTriangle() {
+    // 使用已有的几何构造函数：createPoint / addSegment / addMeasureAngle
+    const A = createPoint({ x: 0, y: 0 }, false, 'A');
+    const B = createPoint({ x: 4, y: 0 }, false, 'B');
+    const C = createPoint({ x: 0, y: 3 }, false, 'C');
+
+    addSegment(A, B);
+    addSegment(A, C);
+    addSegment(B, C);
+
+    // 标记直角 ∠BAC
+    if (typeof addMeasureAngle === 'function') {
+      addMeasureAngle(B, A, C);
+    }
+
+    setStatus('已一键生成直角三角形 △ABC，其中 ∠A = 90°。');
+  }
+
+  // 一键生成同心圆（示例：同心圆心 O(0,0)，半径 2、3、4）
+  function quickBuildConcentricCircles() {
+    const O = createPoint({ x: 0, y: 0 }, false, 'O');
+
+    // 通过不同 radius 的点来定义不同半径的圆
+    const P1 = createPoint({ x: 2, y: 0 }, false, '');
+    const P2 = createPoint({ x: 3, y: 0 }, false, '');
+    const P3 = createPoint({ x: 4, y: 0 }, false, '');
+
+    addCircle(O, P1);
+    addCircle(O, P2);
+    addCircle(O, P3);
+
+    setStatus('已一键生成以 O 为圆心的三条同心圆。');
+  }
+  // 一键生成 y = x²
+document.getElementById("quickParabola").addEventListener("click", () => {
+  const pts = [];
+  for (let x = -5; x <= 5; x += 0.05) {
+    pts.push({ x, y: x * x });
+  }
+  saveGeometryState();
+  addGraph(pts);
+  setStatus("已生成抛物线 y = x²");
+});// 一键生成正六边形
+document.getElementById("quickHexagon").addEventListener("click", () => {
+  const R = 2; // 半径
+  const O = createPoint({ x: 0, y: 0 }, false, "O");
+
+  const verts = [];
+  for (let k = 0; k < 6; k++) {
+    const angle = (Math.PI / 3) * k;
+    const Px = R * Math.cos(angle);
+    const Py = R * Math.sin(angle);
+    verts.push(createPoint({ x: Px, y: Py }, false, `V${k+1}`));
+  }
+
+  // 连边
+  for (let i = 0; i < 6; i++) {
+    addSegment(verts[i], verts[(i + 1) % 6]);
+  }
+
+  setStatus("已生成正六边形（边长约 2）");
+});// 一键生成阿基米德螺旋线（r = a + bθ）
+document.getElementById("quickSpiral").addEventListener("click", () => {
+  const pts = [];
+  const a = 0.2;
+  const b = 0.15;
+
+  for (let t = 0; t <= 10 * Math.PI; t += 0.05) {
+    const r = a + b * t;
+    const x = r * Math.cos(t);
+    const y = r * Math.sin(t);
+    pts.push({ x, y });
+  }
+
+  saveGeometryState();
+  addGraph(pts);
+  setStatus("已生成阿基米德螺旋线 r = a + bθ");
+});
+  //  模型库构造 
+  const modelCategorySelect = document.getElementById('modelCategory');
+  const modelNameSelect = document.getElementById('modelName');
+
+  modelCategorySelect.addEventListener('change', ()=>{
+    const cat = modelCategorySelect.value;
+    for (const opt of modelNameSelect.options) {
+      const v = opt.value;
+      let show = false;
+      if (cat==='common' && v.startsWith('cm_')) show = true;
+      if (cat==='equilateral' && v.startsWith('equilateral_')) show = true;
+      if (cat==='similar' && v.startsWith('similar_')) show = true;
+      if (cat==='circlePower' && v.startsWith('cp_')) show = true;
+      if (cat==='extreme' && v.startsWith('ext_')) show = true;
+      if (cat==='analytic' && v.startsWith('an_')) show = true;
+      if (cat==='solid' && v.startsWith('so_')) show = true;
+      opt.style.display = show ? '' : 'none';
+    }
+    for (const opt of modelNameSelect.options) {
+      if (opt.style.display !== 'none') {
+        modelNameSelect.value = opt.value;
+        break;
+      }
+    }
+  });
+  modelCategorySelect.dispatchEvent(new Event('change'));
+
+  document.getElementById('buildModel').addEventListener('click',()=>{
+    const model = modelNameSelect.value;
+    buildModel(model);
+  });
+
+  //  构造模型总调度 
+  function buildModel(model) {
+    switch(model) {
+      // 常用模型
+      case 'cm_doublePerp':
+        buildDoublePerpModel();
+        break;
+      case 'cm_threeEqualAngles':
+        buildSimilarThreeEqualAnglesModel();
+        break;
+      case 'cm_tangentLength':
+        buildTangentLengthModel();
+        break;
+      case 'cm_generalDrink':
+        buildGeneralDrinkModel();
+        break;
+      case 'cm_A_circle':
+        buildACircleModel();
+        break;
+      case 'cm_fermat':
+        buildFermatPointModel();
+        break;
+
+      // 等三角形类 
+      case 'equilateral_hand':
+        buildEquilateralTriangle();
+        break;
+      case 'equilateral_angleBisect':
+        buildEquilateralAngleBisectModel();
+        break;
+      case 'equilateral_midpoint4':
+        buildEquilateralMidpointFourModel();
+        break;
+
+      //  相似三角形 
+      case 'similar_A':
+        buildSimilarATriangle();
+        break;
+      case 'similar_8':
+        buildSimilarEightModel();
+        break;
+      case 'similar_midline':
+        buildMidlineModel();
+        break;
+      case 'similar_doublePerp':
+        buildDoublePerpModel();
+        break;
+      case 'similar_threeEqualAngles':
+        buildSimilarThreeEqualAnglesModel();
+        break;
+      case 'similar_projection':
+        buildSimilarProjectionModel();
+        break;
+
+      // 圆幂相关 
+      case 'cp_tangentLength':
+        buildTangentLengthModel();
+        break;
+      case 'cp_tangentChordAngle':
+        buildTangentChordAngleModel();
+        break;
+      case 'cp_ptolemy':
+        buildPtolemyModel();
+        break;
+
+      // 最值类 
+      case 'ext_generalDrink':
+        buildGeneralDrinkModel();
+        break;
+      case 'ext_huBugui':
+        buildHuBuguiModel();
+        break;
+      case 'ext_A_circle':
+        buildACircleModel();
+        break;
+      case 'ext_fermat':
+        buildFermatPointModel();
+        break;
+      case 'ext_guaDou':
+        buildGuaDouModel();
+        break;
+
+      //  解析几何 
+      case 'an_apollonius':
+        buildApolloniusCircleModel();
+        break;
+      case 'an_focusTriangle':
+        buildFocusTriangleModel();
+        break;
+      case 'an_pointDifference':
+        buildPointDifferenceModel();
+        break;
+      case 'an_butterfly':
+        buildButterflyModel();
+        break;
+
+      // 立体几何 
+      case 'so_cuboid':
+        buildCuboidModel();
+        break;
+      case 'so_tetrahedron':
+        buildTetrahedronModel();
+        break;
+      case 'so_corner':
+        buildCornerModel();
+        break;
+      case 'so_tangentBall':
+        buildTangentBallModel();
+        break;
+      case 'so_threePerpSpace':
+        buildThreePerpSpaceModel();
+        break;
+
+      default:
+        setStatus('暂未实现的模型：'+model);
+    }
+  }
+
+  // 具体模型构造函数 
+
+  // 等边三角形（手拉手）
+  function buildEquilateralTriangle() {
+    const A = createPoint({x:-2,y:0}, false, 'A');
+    const B = createPoint({x:2,y:0}, false, 'B');
+    const side = distanceWorld(A,B);
+    const h = side * Math.sqrt(3)/2;
+    const C = createPoint({x:0, y:h}, false, 'C');
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+    setStatus('已构造等边三角形模型（手拉手）。');
+  }
+
+  // 等边三角形 · 角平分线模型
+  function buildEquilateralAngleBisectModel() {
+    const A = createPoint({x:-3,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    const h = 3*Math.sqrt(3)/2;
+    const C = createPoint({x:0,y:h}, false, 'C');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    const I = createPoint({x:0,y:h/3}, false, 'I');
+
+    addSegment(A,I);
+    addSegment(B,I);
+    addSegment(C,I);
+
+    setStatus('已构造等边三角形角平分线模型（内心 I）。');
+  }
+
+  // 中点四大模型：三边中点连线形成中位三角形
+  function buildEquilateralMidpointFourModel() {
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:4,y:0}, false, 'B');
+    const C = createPoint({x:0,y:5}, false, 'C');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    const M = createPoint({x:(B.x+C.x)/2, y:(B.y+C.y)/2}, false, 'M');
+    const N = createPoint({x:(A.x+C.x)/2, y:(A.y+C.y)/2}, false, 'N');
+    const P = createPoint({x:(A.x+B.x)/2, y:(A.y+B.y)/2}, false, 'P');
+
+    addSegment(M,N);
+    addSegment(N,P);
+    addSegment(P,M);
+
+    setStatus('已构造中点四大模型：三边中点构成的中位三角形。');
+  }
+
+  // A 字型相似三角形（上下一大一小共顶点）
+  function buildSimilarATriangle() {
+    const A = createPoint({x:0,y:0}, false, 'A');
+    const B = createPoint({x:-3,y:-2}, false, 'B');
+    const C = createPoint({x:3,y:-2}, false, 'C');
+    addSegment(A,B); addSegment(A,C); addSegment(B,C);
+    const k = 0.5;
+    const A1 = createPoint({x:A.x, y:A.y+2}, false, 'A\'');
+    const B1 = createPoint({x:A1.x + k*(B.x-A.x), y:A1.y + k*(B.y-A.y)}, false, 'B\'');
+    const C1 = createPoint({x:A1.x + k*(C.x-A.x), y:A1.y + k*(C.y-A.y)}, false, 'C\'');
+    addSegment(A1,B1); addSegment(A1,C1); addSegment(B1,C1);
+    setStatus('已构造 A 字型相似三角形模型。');
+  }
+
+  // 8 字型相似（三平行线）
+  function buildSimilarEightModel() {
+    const A = createPoint({x:-4,y:2}, false, 'A');
+    const B = createPoint({x:4,y:2}, false, 'B');
+    const C = createPoint({x:-4,y:0}, false, 'C');
+    const D = createPoint({x:4,y:0}, false, 'D');
+    const E = createPoint({x:-4,y:-2}, false, 'E');
+    const F = createPoint({x:4,y:-2}, false, 'F');
+
+    addSegment(A,B);
+    addSegment(C,D);
+    addSegment(E,F);
+
+    const P1 = createPoint({x:-1,y:2}, false, 'P1');
+    const Q1 = createPoint({x:1,y:-2}, false, 'Q1');
+    addSegment(P1,Q1);
+
+    const P2 = createPoint({x:1,y:2}, false, 'P2');
+    const Q2 = createPoint({x:-1,y:-2}, false, 'Q2');
+    addSegment(P2,Q2);
+
+    setStatus('已构造 8 字型相似三角形模型。');
+  }
+
+  // 一线三等角模型（基线 + 等角射线）
+  function buildSimilarThreeEqualAnglesModel() {
+    // 基线 AB，在其上取点 C
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:4,y:0}, false, 'B');
+    const C = createPoint({x:0,y:0}, false, 'C');
+    addSegment(A,B);
+
+    // 选取 60° 作为三个关键角
+    const len = 3;
+    const v = {x:Math.cos(Math.PI/3)*len, y:Math.sin(Math.PI/3)*len};
+
+    const D = createPoint({x:A.x+v.x,y:A.y+v.y}, false, 'D');
+    const E = createPoint({x:C.x+v.x,y:C.y+v.y}, false, 'E');
+    const F = createPoint({x:B.x+v.x,y:B.y+v.y}, false, 'F');
+
+    addSegment(A,D);
+    addSegment(C,E);
+    addSegment(B,F);
+
+    addMeasureAngle(D,A,C);  // ∠DAC
+    addMeasureAngle(E,C,A);  // ∠ECA
+    addMeasureAngle(F,C,B);  // ∠FCB（示意第三个等角）
+
+    setStatus('已构造一线三等角模型（在 AB 上取点 C，从 A/C/B 向同侧作等角射线）。');
+  }
+
+  // 中位线模型（单条中位线）
+  function buildMidlineModel() {
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:4,y:0}, false, 'B');
+    const C = createPoint({x:1,y:4}, false, 'C');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    const M1 = createPoint({x:(A.x+B.x)/2,y:(A.y+B.y)/2}, false, 'M1');
+    const M2 = createPoint({x:(A.x+C.x)/2,y:(A.y+C.y)/2}, false, 'M2');
+
+    addSegment(M1,M2);
+
+    setStatus('已构造中位线模型（连接 AB 与 AC 的中点）。');
+  }
+
+  // 双垂直模型：直角三角形 + 斜边上的高（满足射影定理 CD^2 = AD·DB）
+  function buildDoublePerpModel() {
+    // 斜边 AB 在 x 轴上，D 为垂足
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    const D = createPoint({x:0,y:0}, false, 'D');
+
+    // 选取 CD^2 = AD * DB = 4 * 3 = 12
+    const CD = Math.sqrt(12);
+    const C = createPoint({x:0,y:CD}, false, 'C');
+
+    // 连接边
+    addSegment(A,B);   // 斜边
+    addSegment(A,C);
+    addSegment(B,C);
+    addSegment(C,D);   // 高
+
+    // 标注角与长度
+    addMeasureAngle(A,C,B); // 直角
+    addMeasureDistance(C,D);
+    addMeasureDistance(A,D);
+    addMeasureDistance(D,B);
+
+    setStatus('已构造双垂直模型：直角三角形 ABC，CD 为斜边 AB 上的高，满足 CD² = AD·DB。');
+  }
+
+  // 射影 / 摄影定理双垂直模型（保留你的原射影示意）
+  function buildSimilarProjectionModel() {
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:4,y:0}, false, 'B');
+    addSegment(A,B);
+
+    const A2 = createPoint({x:A.x,y:5}, false);
+    const B2 = createPoint({x:B.x,y:5}, false);
+    addLine(A,A2);
+    addLine(B,B2);
+
+    const P1 = createPoint({x:A.x,y:1.5}, false, 'P1');
+    const Q1 = createPoint({x:B.x,y:1.5}, false, 'Q1');
+    const P2 = createPoint({x:A.x,y:3.5}, false, 'P2');
+    const Q2 = createPoint({x:B.x,y:3.5}, false, 'Q2');
+
+    addSegment(P1,Q1);
+    addSegment(P2,Q2);
+
+    setStatus('已构造射影 / 摄影定理双垂直模型（两组相似三角形）。');
+  }
+
+  // 圆 + 外一点两条切线：切线长模型（精确切点）
+  function buildTangentLengthModel() {
+    // 圆心和半径
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const R = 3;
+    const COn = createPoint({x:R,y:0}, false);
+    addCircle(O, COn);
+
+    // 外部点 P 在 x 轴上
+    const P = createPoint({x:5,y:0}, false, 'P');
+
+    // 切点坐标公式（p>R，P=(p,0)）
+    const p = 5;
+    const x = (R*R)/p; // 9/5
+    const y = R*Math.sqrt(1 - (R*R)/(p*p)); // 3*4/5 = 12/5
+    const A = createPoint({x:x, y:y}, false, 'A');
+    const B = createPoint({x:x, y:-y}, false, 'B');
+
+    // 连接切线与半径
+    addSegment(P,A);
+    addSegment(P,B);
+    addSegment(O,A);
+    addSegment(O,B);
+
+    addMeasureAngle(O,A,P);
+    addMeasureAngle(O,B,P);
+    addMeasureDistance(P,A);
+    addMeasureDistance(P,B);
+
+    setStatus('已构造切线长模型：圆心 O，圆外点 P，两条切线 PA、PB，满足 PA = PB。');
+  }
+
+  // 弦切角：切线与弦所对圆周角
+  function buildTangentChordAngleModel() {
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const R = 3;
+    const A = createPoint({x:R,y:0}, false, 'A');
+    const B = createPoint({x:R*Math.cos(Math.PI/3), y:R*Math.sin(Math.PI/3)}, false, 'B');
+    const C = createPoint({x:R*Math.cos(-Math.PI/3), y:R*Math.sin(-Math.PI/3)}, false, 'C');
+    const D = createPoint({x:A.x, y:A.y+3}, false, 'D');
+    const COn = createPoint({x:O.x+R,y:O.y}, false);
+    addCircle(O, COn);
+    addSegment(A,B);
+    addSegment(A,C);
+    addLine(A,D);
+    addMeasureAngle(B,A,C);
+    setStatus('已构造弦切角模型：切线与弦的角与所对圆周角关系。');
+  }
+
+  // 托勒密定理：圆内接四边形 ABCD
+  function buildPtolemyModel() {
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const R = 4;
+    const A = createPoint({x:R, y:0}, false, 'A');
+    const B = createPoint({x:R*Math.cos(Math.PI/3), y:R*Math.sin(Math.PI/3)}, false, 'B');
+    const C = createPoint({x:-R, y:0}, false, 'C');
+    const D = createPoint({x:R*Math.cos(-Math.PI/3), y:R*Math.sin(-Math.PI/3)}, false, 'D');
+    const E = createPoint({x:O.x+R,y:O.y}, false);
+    addCircle(O,E);
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,D);
+    addSegment(D,A);
+
+    addSegment(A,C);
+    addSegment(B,D);
+
+    setStatus('已构造托勒密定理模型（圆内接四边形及对角线）。');
+  }
+
+  // 将军饮马模型：最短路径反射法
+  function buildGeneralDrinkModel() {
+    // 边界线 L: x 轴
+    const A = createPoint({x:-3,y:3}, false, 'A');
+    const B = createPoint({x:3,y:3}, false, 'B');
+    addLine({x:-6,y:0},{x:6,y:0}); // 画出 x 轴作为边界示意
+
+    // A 关于 x 轴的对称点 A'
+    const A2 = createPoint({x:A.x,y:-A.y}, false, 'A\'');
+    // A'B 与 x 轴交点 P
+    const P = createPoint({x:0,y:0}, false, 'P');
+
+    addSegment(A2,B);
+    addSegment(A,P);
+    addSegment(P,B);
+
+    setStatus('已构造将军饮马模型：通过 A 关于边界 L 的对称点 A\'，用 A\'B 交 L 得最短路径折点 P。');
+  }
+
+  // 阿氏圆示意：PA/PB = k 的轨迹（用内外分点作直径）
+  function buildACircleModel() {
+    const A = createPoint({x:-3,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    addSegment(A,B);
+
+    const k = 2; // 示例：PA/PB = 2
+
+    // 内分点 C（AC:CB = k:1）
+    const Cx = (1*A.x + k*B.x)/(k+1);
+    const Cy = (1*A.y + k*B.y)/(k+1);
+    const C = createPoint({x:Cx,y:Cy}, false, 'C');
+
+    // 外分点 D（AD:DB = k:1）
+    const Dx = (-1*A.x + k*B.x)/(k-1);
+    const Dy = (-1*A.y + k*B.y)/(k-1);
+    const D = createPoint({x:Dx,y:Dy}, false, 'D');
+
+    addSegment(C,D);
+
+    // 直径 CD 的中点为圆心
+    const O = createPoint({x:(C.x+D.x)/2,y:(C.y+D.y)/2}, false, 'O');
+    const Rpt = C; // 任一点作为半径端点
+    addCircle(O,Rpt);
+
+    // 在阿氏圆上取一点 P（将 OC 向外旋转 60°）
+    const v = {x:C.x-O.x,y:C.y-O.y};
+    const vr = rotateVector(v.x,v.y,60);
+    const P = createPoint({x:O.x+vr.x,y:O.y+vr.y}, false, 'P');
+
+    addSegment(P,A);
+    addSegment(P,B);
+
+    setStatus('已构造阿氏圆模型：以 AB 的内外分点 C、D 为直径端点作圆，圆上点 P 满足 PA/PB = k（此处 k=2）。');
+  }
+
+  // 阿波罗尼斯圆：|PA| : |PB| = k
+  function buildApolloniusCircleModel() {
+    const A = createPoint({x:-3,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    addSegment(A,B);
+    const k = 2;
+    const x1 = A.x, x2 = B.x, y1 = A.y, y2 = B.y;
+    const centerX = (x1 - k*k * x2) / (1 - k*k);
+    const centerY = (y1 - k*k * y2) / (1 - k*k);
+    const center = createPoint({x:centerX, y:centerY}, false, 'O');
+    const samplePoint = createPoint({x:centerX + 1, y:centerY}, false);
+    addCircle(center, samplePoint);
+    setStatus('已构造阿波罗尼斯圆模型（示例：|PA| : |PB| = 2）。');
+  }
+
+  // 长方体模型（2D 斜视图）
+  function buildCuboidModel() {
+    const A = createPoint({x:-2,y:0}, false, 'A');
+    const B = createPoint({x:2,y:0}, false, 'B');
+    const C = createPoint({x:2,y:-2}, false, 'C');
+    const D = createPoint({x:-2,y:-2}, false, 'D');
+    const offset = {x:1.5,y:1.5};
+    const A1 = createPoint({x:A.x+offset.x,y:A.y+offset.y}, false, 'A1');
+    const B1 = createPoint({x:B.x+offset.x,y:B.y+offset.y}, false, 'B1');
+    const C1 = createPoint({x:C.x+offset.x,y:C.y+offset.y}, false, 'C1');
+    const D1 = createPoint({x:D.x+offset.x,y:D.y+offset.y}, false, 'D1');
+    [ [A,B],[B,C],[C,D],[D,A],
+      [A1,B1],[B1,C1],[C1,D1],[D1,A1],
+      [A,A1],[B,B1],[C,C1],[D,D1]
+    ].forEach(([p,q])=>addSegment(p,q));
+    setStatus('已构造长方体模型（空间几何基础载体）。');
+  }
+
+  // 正四面体模型（2D 投影）
+  function buildTetrahedronModel() {
+    const A = createPoint({x:-1.5,y:-1}, false, 'A');
+    const B = createPoint({x:1.5,y:-1}, false, 'B');
+    const C = createPoint({x:0,y:1.5}, false, 'C');
+    const h = 2.5;
+    const D = createPoint({x:0,y:h}, false, 'D');
+    [ [A,B],[B,C],[C,A],
+      [A,D],[B,D],[C,D]
+    ].forEach(([p,q])=>addSegment(p,q));
+    setStatus('已构造正四面体模型（空间正多面体示意）。');
+  }
+
+  // 胡不归：反射示意
+  function buildHuBuguiModel() {
+    const F = createPoint({x:0,y:-3}, false, 'F');
+    const G = createPoint({x:0,y:3}, false, 'G');
+    addSegment(F,G);
+
+    const A = createPoint({x:-4,y:2}, false, 'A');
+    const B = createPoint({x:4,y:1}, false, 'B');
+    addSegment(A,F);
+    addSegment(G,B);
+
+    const Bm = createPoint({x:-B.x, y:B.y}, false, 'B\'');
+    addSegment(A,Bm);
+
+    setStatus('已构造“胡不归”折线最短路径反射示意模型。');
+  }
+
+  // 费马点模型：三角形内到三个顶点距离和最小
+  function buildFermatPointModel() {
+    // 三角形 ABC（内角均小于 120°）
+    const A = createPoint({x:-3,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    const C = createPoint({x:0,y:4}, false, 'C');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    // 在 AB 外侧作等边三角形 ABD
+    const vAB = {x:B.x-A.x,y:B.y-A.y};
+    const vABD = rotateVector(vAB.x,vAB.y,60);
+    const D = createPoint({x:A.x+vABD.x,y:A.y+vABD.y}, false, 'D');
+    addSegment(A,D);
+    addSegment(B,D);
+    addSegment(A,B); // 已有，重复无所谓
+
+    // 在 AC 外侧作等边三角形 ACE
+    const vAC = {x:C.x-A.x,y:C.y-A.y};
+    const vACE = rotateVector(vAC.x,vAC.y,-60);
+    const E = createPoint({x:A.x+vACE.x,y:A.y+vACE.y}, false, 'E');
+    addSegment(A,E);
+    addSegment(C,E);
+
+    // 费马点 F 为 CD 与 BE 的交点
+    const Fp = lineIntersection(C,D,B,E);
+    const F = createPoint(Fp,false,'F');
+
+    addSegment(F,A);
+    addSegment(F,B);
+    addSegment(F,C);
+
+    addMeasureAngle(A,F,B);
+    addMeasureAngle(B,F,C);
+    addMeasureAngle(C,F,A);
+
+    setStatus('已构造费马点模型：通过两外接等边三角形交线得到 F，使 ∠AFB=∠BFC=∠CFA=120°，从而 PA+PB+PC 最小。');
+  }
+
+  // 瓜豆原理示意
+  function buildGuaDouModel() {
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const R = 4;
+    const E = createPoint({x:O.x+R,y:O.y}, false);
+    addCircle(O,E);
+
+    const A = createPoint({x:-R,y:0}, false, 'A');
+    const B = createPoint({x:R,y:0}, false, 'B');
+    addSegment(A,B);
+
+    const C = createPoint({x:0,y:R}, false, 'C');
+    const D = createPoint({x:0,y:-R}, false, 'D');
+    addSegment(A,C);
+    addSegment(B,C);
+    addSegment(A,D);
+    addSegment(B,D);
+
+    setStatus('已构造瓜豆原理示意模型（直径 + 垂直弦）。');
+  }
+
+  // 焦点三角形模型
+  function buildFocusTriangleModel() {
+    const F1 = createPoint({x:-3,y:0}, false, 'F1');
+    const F2 = createPoint({x:3,y:0}, false, 'F2');
+    const P  = createPoint({x:0,y:4}, false, 'P');
+
+    addSegment(F1,F2);
+    addSegment(F1,P);
+    addSegment(F2,P);
+
+    setStatus('已构造焦点三角形模型（F1、F2 与点 P）。');
+  }
+
+  // 点差法示意模型
+  function buildPointDifferenceModel() {
+    const A = createPoint({x:-4,y:0}, false, 'A');
+    const B = createPoint({x:4,y:0}, false, 'B');
+    addSegment(A,B);
+
+    for (let x=-4; x<=4; x+=1.0) {
+      const y = 0.5*Math.abs(x) + 0.5;
+      const P = createPoint({x,y}, false);
+      addSegment(A,P);
+      addSegment(B,P);
+    }
+    setStatus('已构造点差法示意模型（两定点与一系列轨迹点）。');
+  }
+
+  // 蝴蝶模型
+  function buildButterflyModel() {
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const R = 4;
+    const E = createPoint({x:O.x+R,y:O.y}, false);
+    addCircle(O,E);
+
+    const A = createPoint({x:-3,y:-1}, false, 'A');
+    const B = createPoint({x:3,y:1}, false, 'B');
+    addSegment(A,B);
+
+    const C = createPoint({x:-2,y:3}, false, 'C');
+    const D = createPoint({x:2,y:-3}, false, 'D');
+    addSegment(C,D);
+
+    addSegment(A,C);
+    addSegment(A,D);
+    addSegment(B,C);
+    addSegment(B,D);
+
+    setStatus('已构造蝴蝶模型示意图（两条弦及其交叠构型）。');
+  }
+
+  // 墙角模型：三条互相垂直的“墙角边”示意
+  function buildCornerModel() {
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const A = createPoint({x:4,y:0}, false, 'A');
+    const B = createPoint({x:0,y:3}, false, 'B');
+    const C = createPoint({x:-2,y:-2}, false, 'C');
+
+    addSegment(O,A);
+    addSegment(O,B);
+    addSegment(O,C);
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    setStatus('已构造墙角模型示意（空间三条互相垂直的边）。');
+  }
+
+  // 切接球模型：正方形内切圆示意
+  function buildTangentBallModel() {
+    const A = createPoint({x:-3,y:-3}, false, 'A');
+    const B = createPoint({x:3,y:-3}, false, 'B');
+    const C = createPoint({x:3,y:3}, false, 'C');
+    const D = createPoint({x:-3,y:3}, false, 'D');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,D);
+    addSegment(D,A);
+
+    const O = createPoint({x:0,y:0}, false, 'O');
+    const E = createPoint({x:3,y:0}, false);
+    addCircle(O,E);
+
+    setStatus('已构造切接球模型示意（正方体截面内切球的平面投影）。');
+  }
+
+  // 三垂线定理（空间）示意
+  function buildThreePerpSpaceModel() {
+    const A = createPoint({x:-3,y:0}, false, 'A');
+    const B = createPoint({x:3,y:0}, false, 'B');
+    const C = createPoint({x:0,y:-2}, false, 'C');
+
+    addSegment(A,B);
+    addSegment(B,C);
+    addSegment(C,A);
+
+    const D = createPoint({x:0,y:0}, false, 'D');
+    addSegment(C,D);
+
+    const E = createPoint({x:0,y:3}, false, 'E');
+    addSegment(D,E);
+
+    setStatus('已构造空间三垂线定理示意模型。');
+  }
+
+  document.getElementById('undoBtn').addEventListener('click', undo);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      e.preventDefault();
+      undo();
+    }
+  });
+</script>
+</body>
+</html>
